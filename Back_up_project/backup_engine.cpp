@@ -13,8 +13,6 @@
 #include <sstream>
 #include <ctime>
 
-std::filesystem::path deleted_folder_path;
-std::tm time_of_run;
 bool has_file_been_changed(const std::filesystem::path& source_file,const std::filesystem::path& destination_file)
 {
 	bool file_size_changed = (std::filesystem::file_size(source_file) != std::filesystem::file_size(destination_file));
@@ -62,10 +60,22 @@ bool has_file_been_changed(const std::filesystem::path& source_file,const std::f
 
 }
 
-std::vector<SourceAndDest> resolve_mirror_search(const std::filesystem::path& destination_path, std::unordered_set<std::wstring> &paths_seen_in_source) {
+std::pair<uintmax_t, uintmax_t> get_size_and_number_of_files(const std::filesystem::path& destination_path) {
+	std::uintmax_t total_size = 0;
+	std::uintmax_t total_files = 0;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(destination_path)) {
+		if (entry.is_regular_file()) {
+			total_size += entry.file_size();
+			total_files++;
+		}
+	}
+	return { total_size, total_files };
+}
+
+std::vector<SourceAndDest> resolve_mirror_search(const std::filesystem::path& destination_path, std::unordered_set<std::wstring> &paths_seen_in_source, const std::tm &time_of_run) {
 	std::vector<SourceAndDest> to_be_returned;
 
-	deleted_folder_path = destination_path / "_deleted";
+	std::filesystem::path deleted_folder_path = destination_path / "_deleted";
 
 	for ( auto it = std::filesystem::recursive_directory_iterator(destination_path); 
 		it != std::filesystem::recursive_directory_iterator();
@@ -110,8 +120,8 @@ std::vector<SourceAndDest> resolve_mirror_search(const std::filesystem::path& de
 				std::string time_to_write_in_folder = way_to_get_time.str();
 
 				std::filesystem::path target_of_deleted = deleted_folder_path / time_to_write_in_folder / relative_destination_path;
-
-				to_be_returned.push_back(SourceAndDest{ target_of_deleted, destination_entry.path(),State::DELETED_DIRECTORY, false });
+				std::pair<std::uintmax_t, std::uintmax_t> size_and_number_of_files = get_size_and_number_of_files(destination_entry.path());
+				to_be_returned.push_back(SourceAndDest{ target_of_deleted, destination_entry.path(),State::DELETED_DIRECTORY, false," ", size_and_number_of_files.first, size_and_number_of_files.second});
 				it.disable_recursion_pending();
 				continue;
 			}
@@ -122,7 +132,7 @@ std::vector<SourceAndDest> resolve_mirror_search(const std::filesystem::path& de
 
 				std::filesystem::path target_of_deleted = deleted_folder_path / time_to_write_in_folder / relative_destination_path;
 
-				to_be_returned.push_back(SourceAndDest{ target_of_deleted, destination_entry.path(),State::DELETED_FILE, false });
+				to_be_returned.push_back(SourceAndDest{ target_of_deleted, destination_entry.path(),State::DELETED_FILE, false , " ",destination_entry.file_size(), 1});
 				continue;
 			}
 		}
@@ -134,7 +144,7 @@ std::vector<SourceAndDest> files_to_be_changed(const std::filesystem::path &sour
 
 	std::vector<SourceAndDest> to_be_returned_and_resolved_later;
 	std::unordered_set<std::wstring> paths_seen_in_source;
-	time_of_run = time_of_run_param;
+	std::tm time_of_run = time_of_run_param;
 		for (const auto& entry : std::filesystem::recursive_directory_iterator(source_path)) {
 			if (entry.is_symlink())
 			{
@@ -190,9 +200,25 @@ std::vector<SourceAndDest> files_to_be_changed(const std::filesystem::path &sour
 
 		
 	}
+		
+		
 		if (is_mirror_search) {
-			auto vec = resolve_mirror_search(destination_path, paths_seen_in_source);
+			auto vec = resolve_mirror_search(destination_path, paths_seen_in_source, time_of_run);
 			to_be_returned_and_resolved_later.insert(to_be_returned_and_resolved_later.end(), vec.begin(), vec.end());
+
+			std::uintmax_t size_of_files = 0, number_of_deleted_files = 0;
+			for (auto& elem : vec)
+			{
+				size_of_files += elem.size_int_bytes;
+				number_of_deleted_files += elem.nr_of_files;
+			}
+
+
+
+			auto number_of_files_and_size = get_size_and_number_of_files(destination_path);
+
+			if ((size_of_files / static_cast<double>(number_of_files_and_size.first)*100 > MAX_PERCENT_SIZE_CHANGE) || (number_of_deleted_files / static_cast<double>(number_of_files_and_size.second) * 100 > MAX_PERCENT_FILE_CHANGE))
+				to_be_returned_and_resolved_later.push_back(SourceAndDest{ "", "", State::WARNING, true });
 		}
 	return to_be_returned_and_resolved_later;
 
@@ -257,12 +283,15 @@ void resolve_file(SourceAndDest &element) {
 
 }
 
-SummaryWritingFiles copy_files( std::vector<SourceAndDest>& vec)
+SummaryWritingFiles copy_files( std::vector<SourceAndDest>& vec,const bool &is_mirror_search)
 {
 	SummaryWritingFiles summary{ 0,0,0,0,0,0,{} };
 
 	summary.total_changes = vec.size();
 
+
+	
+	
 	for (auto& elem : vec) {
 		if (elem.state == State::NEEDS_UPDATE)
 		{
@@ -320,6 +349,7 @@ SummaryWritingFiles copy_files( std::vector<SourceAndDest>& vec)
 			try {
 				resolve_file(elem);
 				summary.moved_to_deleted++;
+
 			}
 			catch (const std::exception& e) {
 				summary.failed_files++;

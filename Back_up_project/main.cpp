@@ -28,9 +28,9 @@ bool is_destination_outside_source(const filesystem::path &source_path, const fi
 int main(int argc , char **argv)
 {
 	std::tm time_of_run;
-	bool dry_run = false, is_mirror_search = false;
+	bool dry_run = false, is_mirror_search = false,force = false;
 	if (argc < 3) {
-		cout << "Usage: <source> <dest> [--dry-run] [--mirror] " << endl;
+		cout << "Usage:teddy <source> <dest> [--dry-run] [--mirror] [--force]" << endl;
 		return 1;
 	}
 	std::string source(argv[1]);
@@ -55,6 +55,15 @@ int main(int argc , char **argv)
 				is_mirror_search = true;
 			else {
 				cerr << "Mirror search instruction inserted multiple times\n";
+				return 1;
+			}
+		}
+		else if (strcmp(argv[i], "--force") == 0)
+		{
+			if (!force)
+				force = true;
+			else {
+				cerr << "Force instruction inserted multiple times\n";
 				return 1;
 			}
 		}
@@ -91,8 +100,7 @@ int main(int argc , char **argv)
 
 		if (is_mirror_search && !filesystem::exists(destination_path))
 		{	
-			cerr << "Error mirror search instruction on inexistent destination\n";
-			return 1;
+			is_mirror_search = false;
 		}
 
 		if (filesystem::exists(destination_path) && !filesystem::is_directory(destination_path))
@@ -110,8 +118,18 @@ int main(int argc , char **argv)
 		}
 		std::vector<SourceAndDest> vec = files_to_be_changed(source_path, destination_path,is_mirror_search,time_of_run);
 		if (!dry_run) {
-
-			SummaryWritingFiles summary = copy_files(vec);
+			if (is_mirror_search && !vec.empty() && !force) {
+				auto maybe_warning = vec.back();
+				if (maybe_warning.state == State::WARNING) {
+					vec.pop_back();
+					cout << "Warning: Large changes detected in the mirror search." << endl;
+					cout << "Over 30 percent of the total size or number of files in the destination directory have been modified." << endl;
+					cout << "Program will not proceed with the mirror search to avoid accidental data loss." << endl;
+					cout << "To avoid this restricion, use the --force flag" << endl;
+					return 1;
+				}
+			}
+			SummaryWritingFiles summary = copy_files(vec,is_mirror_search);
 
 			cout << "Summary : " << endl;
 			cout << summary.total_changes << " ---> Total changes " << endl;
@@ -136,7 +154,8 @@ int main(int argc , char **argv)
 			for (auto& s : summary.paths_of_failure)
 				cout << "Source " << s.source_and_dest.first << " --- " << "Destination " << s.source_and_dest.second << "  With error --" << s.error_messages << endl;
 			cout << "\n\n";
-
+			if (summary.failed_files)
+				return 1;
 		
 		}
 		else
@@ -173,6 +192,17 @@ int main(int argc , char **argv)
 						cout << "Source : " << atom.source << " --> Destination : " << atom.dest << " Error " << atom.error << endl;
 
 			}
+
+			if (deleted_directories || deleted_files)
+			{
+				cout << "See paths of deleted files and directories" << endl;
+				for (const auto& atom : vec)
+					if (atom.state == State::DELETED_DIRECTORY || atom.state == State::DELETED_FILE)
+						cout << "Source : " << atom.source << " --> Destination : " << atom.dest << endl;
+			}
+
+			if (failed_reads)
+				return 1;
 
 		}
 	}
