@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <chrono>
 #include "backup_engine.h"
 
 using namespace std;
@@ -121,15 +122,18 @@ int main(int argc , char **argv)
 			if (is_mirror_search && !vec.empty() && !force) {
 				auto maybe_warning = vec.back();
 				if (maybe_warning.state == State::WARNING) {
-					vec.pop_back();
 					cout << "Warning: Large changes detected in the mirror search." << endl;
-					cout << "Over 30 percent of the total size or number of files in the destination directory have been modified." << endl;
+					cout << "Over "<< MAX_PERCENT_SIZE_CHANGE << " percent of the total size or " << MAX_PERCENT_FILE_CHANGE << " percent of files in the destination directory have been modified." << endl;
 					cout << "Program will not proceed with the mirror search to avoid accidental data loss." << endl;
 					cout << "To avoid this restricion, use the --force flag" << endl;
 					return 1;
 				}
+
 			}
-			SummaryWritingFiles summary = copy_files(vec,is_mirror_search);
+			if(!vec.empty() && vec.back().state == State::WARNING)
+				vec.pop_back();
+
+			SummaryWritingFiles summary = copy_files(vec);
 
 			cout << "Summary : " << endl;
 			cout << summary.total_changes << " ---> Total changes " << endl;
@@ -160,7 +164,24 @@ int main(int argc , char **argv)
 		}
 		else
 		{
+
+
+			if (is_mirror_search && !vec.empty()) {
+				auto maybe_warning = vec.back();
+				if (maybe_warning.state == State::WARNING) {
+					cout << "Warning: Large changes detected in the mirror search." << endl;
+					cout << "Over " << MAX_PERCENT_SIZE_CHANGE << " percent of the total size or " << MAX_PERCENT_FILE_CHANGE << " percent of files in the destination directory have been modified." << endl;
+					cout << "Program will not proceed with the mirror search to avoid accidental data loss." << endl;
+					cout << "To avoid this restricion, use the --force flag" << endl;
+				}
+
+			}
+
+			if (!vec.empty() && vec.back().state == State::WARNING)
+				vec.pop_back();
+
 			cout << "Total number of changes = " << vec.size() << endl;
+
 			uintmax_t updates = 0, failed_reads = 0, new_files = 0, new_directory = 0,deleted_directories= 0, deleted_files = 0;
 			for (auto& atom : vec) {
 				if (atom.state == State::NEEDS_UPDATE)

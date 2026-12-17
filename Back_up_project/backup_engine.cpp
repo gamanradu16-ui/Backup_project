@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <iostream>
 #include <fstream>
+#include <cstring>
 #include <stdexcept>
 #include <cstdint>
 #include <vector>
@@ -63,7 +64,10 @@ bool has_file_been_changed(const std::filesystem::path& source_file,const std::f
 std::pair<uintmax_t, uintmax_t> get_size_and_number_of_files(const std::filesystem::path& destination_path) {
 	std::uintmax_t total_size = 0;
 	std::uintmax_t total_files = 0;
-	for (const auto& entry : std::filesystem::recursive_directory_iterator(destination_path)) {
+	for ( auto it = std::filesystem::recursive_directory_iterator(destination_path); it != std::filesystem::recursive_directory_iterator(); ++it) {
+		const std::filesystem::directory_entry& entry = *it;
+		if(it.depth() == 0 && entry.path().filename() == "_deleted")
+			it.disable_recursion_pending();
 		if (entry.is_regular_file()) {
 			total_size += entry.file_size();
 			total_files++;
@@ -283,7 +287,7 @@ void resolve_file(SourceAndDest &element) {
 
 }
 
-SummaryWritingFiles copy_files( std::vector<SourceAndDest>& vec,const bool &is_mirror_search)
+SummaryWritingFiles copy_files( std::vector<SourceAndDest>& vec)
 {
 	SummaryWritingFiles summary{ 0,0,0,0,0,0,{} };
 

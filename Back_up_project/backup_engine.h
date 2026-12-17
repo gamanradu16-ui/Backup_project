@@ -34,4 +34,4 @@ struct SummaryWritingFiles {
 };
 bool has_file_been_changed(const std::filesystem::path& source_file, const std::filesystem::path& destination_file);
 std::vector<SourceAndDest> files_to_be_changed(const std::filesystem::path& source_path, const std::filesystem::path& destination_path,const bool &is_mirror_search,const std::tm time_of_run_param);
-SummaryWritingFiles copy_files(std::vector<SourceAndDest>& vec,const bool &is_mirror_search);
+SummaryWritingFiles copy_files(std::vector<SourceAndDest>& vec);
