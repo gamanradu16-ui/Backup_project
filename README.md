@@ -1,5 +1,7 @@
 # Teddy Picker
 
+![CI](https://github.com/gamanradu16-ui/Backup_project/actions/workflows/ci.yml/badge.svg)
+
 An incremental folder backup tool for Windows, written in C++20.
 
 It copies new files, updates changed ones, and leaves unchanged files alone. A failure on one file is reported in the summary and doesn't stop the rest of the backup.
@@ -47,18 +49,22 @@ Summary :
 
 **Example: a dry run with mirror**
 
+A file `d.txt` was added to the source, and `c.txt` was deleted from it. The dry run reports both and writes nothing:
+
 ```
 > teddy "C:\Users\me\Documents" "D:\Backup\Documents" --dry-run --mirror
-Total number of changes = 3
-Number of updates ---> 1
-Number of new files --- > 0
+Total number of changes = 2
+Number of updates ---> 0
+Number of new files ---> 1
 New directory --->0
 Failed reads ---> 0
-Deleted directories ---> 1
+Deleted directories ---> 0
 Deleted files ---> 1
+See paths of deleted files and directories
+Would move : D:\Backup\Documents\c.txt --> D:\Backup\Documents\_deleted\2026-12-18_19-04-53\c.txt
 ```
 
-_TODO: replace with real output._
+(Paths shortened; the output is otherwise as printed.)
 
 The program returns exit code `1` for invalid arguments or paths, when a mirror run is refused by the safety limit, and when any file failed (in a dry run: when any file couldn't be compared). Otherwise it returns `0`.
 
@@ -140,7 +146,7 @@ The backup's total doesn't include the `_deleted` folder. Otherwise every earlie
 
 Measured with `Measure-Command` on a Release x64 build. The test data is generated with `generate_test_data.ps1` (fixed seed, so it's reproducible).
 
-**Test machine:** _TODO: CPU model, RAM, drive model_. L2 cache: 8 MB in total. Source and backup on the same drive, an SSD (_TODO: confirm_).
+**Test machine:** AMD Ryzen 7 8845HS (Radeon 780M graphics), 16 GB DDR5-5600, NVMe SSD (HFS001TEJ9X110N). L2 cache: 8 MB in total. Source and backup are on the same drive.
 
 ### Optimizing no-change runs (`small`: 10,000 files × 10 KB, 100 folders)
 
@@ -156,9 +162,9 @@ A no-change run is the most common case: the backup already exists and only a fe
 
 | Data set | Initial copy | No-change run | Every file changed (update all) | Run after the update |
 |---|---|---|---|---|
-| small: 10,000 files × 10 KB | 16.8 s | ~2 s | 136.6 s | ~2 s (0 changes) |
-| medium: 200 files × 1–5 MB (574 MB total) | 0.60 s | ~0.07 s | 4.36 s | _TODO_ |
-| large: 1 file × 3 GB | 1.8 s | 0.016 s | 10.2 s | _TODO_ |
+| small: 10,000 files × 10 KB | 16.8 s | ~2 s | 130–137 s (two runs) | ~2.3 s (0 changes) |
+| medium: 200 files × 1–5 MB (574 MB total) | 0.60 s | ~0.07 s | 4.4–5.7 s (two runs) | ~0.06 s (0 changes) |
+| large: 1 file × 3 GB | 1.8 s | 0.016 s | 9.4–10.2 s (two runs) | ~0.02 s (0 changes) |
 
 "Every file changed" is measured after running `generate_test_data.ps1 -ChangeLastByte`, which flips the last byte of every file and keeps the sizes the same. This is the worst case: each file must be read to the end before the difference is found, then copied and swapped in.
 
@@ -184,7 +190,7 @@ Small blocks (4–64 KB) are fastest and about equal. Above 64 KB, the compariso
 **Observations:**
 
 - **Debug vs Release.** The initial copy of `small` took 18.4 s in Debug and 16.8 s in Release, only about 9% less. Most of the copy time is spent in the operating system, not in this program's code.
-- **The first run after files are created or modified is much slower.** On `small`, the first no-change run after the copy took 79.9 s and later runs about 9 s. On `medium`, the first comparison after `-ChangeLastByte` took 3.2 s and later runs about 1.3 s. The likely cause is Windows Defender scanning each newly created file the first time it's opened. _TODO: confirm by watching Antimalware Service Executable in Task Manager._
+- **The first run after files are created or modified is much slower.** On `small`, the first no-change run after the copy took 79.9 s and later runs about 9 s. On `medium`, the first comparison after `-ChangeLastByte` took 3.2 s and later runs about 1.3 s. The likely cause is Windows Defender scanning each newly created file the first time it's opened.
 - **Small files are limited by per-file overhead, not by data.** Before optimizing, a steady no-change run spent about 0.9 ms per file, while comparing 20 KB already in memory takes microseconds. The time went into file system calls made for each file, above all into opening two files per pair. Removing those opens gave the biggest gain.
 - **Updates are the most expensive operation.** At about 13.7 ms per file, an update costs about 8× more than a plain copy: both files are read completely, the new contents are written to a new temporary file (which antivirus software scans), and the swap happens.
 
@@ -198,6 +204,27 @@ Requirements: Windows, Visual Studio 2022 (or later), C++20.
 
 The executable is created in `x64\Release\`.
 
+## Testing
+
+The tests use [Catch2](https://github.com/catchorg/Catch2) (version 3, downloaded by CMake) and call the engine directly, without running the program. Each test builds its own source and backup folders in the system's temp folder, runs the scan and the copy, and checks both the plan and the files on disk. The cases include the bugs found while building the tool:
+
+- new file copied; changed file updated, with no leftover temporary file and 0 changes on the next run
+- empty folder recreated
+- mirror: a deleted file and a deleted folder are moved into a dated `_deleted` folder (a folder counts as one entry, not one per file)
+- mirror ignores leftover `.teddytmp` files, and a rename that only changes the case of a file name isn't treated as a deletion
+- safety limit: refused when too many files, or too many bytes, would be moved. One case is built so that the files and bytes percentages averaged would stay under the limit, which shows that either one alone is enough
+- same size, different contents and modification time: detected as changed
+
+To build and run them:
+
+```
+cmake -S . -B build
+cmake --build build --config Release
+build\Release\teddy_tests.exe
+```
+
+A GitHub Actions workflow (`.github/workflows/ci.yml`) does the same on every push, on a clean Windows machine.
+
 ## Project structure
 
 | File | Contents |
@@ -205,6 +232,9 @@ The executable is created in `x64\Release\`.
 | `Back_up_project/main.cpp` | `main`: argument parsing, path validation, output |
 | `Back_up_project/backup_engine.h` | Data types (`State`, `SourceAndDest`, the summary), the safety-limit constants and function declarations |
 | `Back_up_project/backup_engine.cpp` | Scan, file comparison, mirror search and copy/update logic |
+| `tests/test_backup.cpp` | Catch2 tests for the engine |
+| `CMakeLists.txt` | CMake build: the engine as a library, `teddy`, and `teddy_tests` |
+| `.github/workflows/ci.yml` | Builds and tests on every push |
 | `generate_test_data.ps1` | Generates reproducible benchmark data |
 
 ## Limitations
@@ -243,5 +273,6 @@ The executable is created in `x64\Release\`.
 - [ ] An option to remove `_deleted` folders older than a given age
 - [x] Non-zero exit code when any file failed
 - [ ] Unicode paths
-- [ ] Unit tests (GoogleTest or Catch2)
-- [ ] CMake build and GitHub Actions CI
+- [x] Unit tests (Catch2)
+- [x] CMake build and GitHub Actions CI
+- [ ] Progress output while backing up (a long run currently prints nothing until the end)

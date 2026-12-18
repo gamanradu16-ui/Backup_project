@@ -147,16 +147,16 @@ int main(int argc , char **argv)
 
 				for (auto v : vec)
 					if (v.state == State::DELETED_DIRECTORY && v.success)
-						cout << "Moved directory from location " << v.dest << " to location " << v.source << endl;
+						cout << "Moved directory from location " << v.dest.string() << " to location " << v.source.string() << endl;
 					else if(v.state == State::DELETED_FILE && v.success)
-						cout << "Moved file from location " << v.dest << " to location " << v.source << endl;
+						cout << "Moved file from location " << v.dest.string() << " to location " << v.source.string() << endl;
 			}
 
 			if (summary.paths_of_failure.size() > 0)
 				cout << "Failed files :" << endl;
 
 			for (auto& s : summary.paths_of_failure)
-				cout << "Source " << s.source_and_dest.first << " --- " << "Destination " << s.source_and_dest.second << "  With error --" << s.error_messages << endl;
+				cout << "Source " << s.source_and_dest.first.string() << " --- " << "Destination " << s.source_and_dest.second.string() << "  With error --" << s.error_messages << endl;
 			cout << "\n\n";
 			if (summary.failed_files)
 				return 1;
@@ -198,7 +198,7 @@ int main(int argc , char **argv)
 					deleted_files++;
 			}
 			cout << "Number of updates ---> " << updates << endl;
-			cout << "Number of new files --- > " << new_files << endl;
+			cout << "Number of new files ---> " << new_files << endl;
 			cout << "New directory --->" << new_directory << endl;
 			cout << "Failed reads ---> " << failed_reads << endl;
 			cout << "Deleted directories ---> " << deleted_directories << endl;
@@ -210,7 +210,7 @@ int main(int argc , char **argv)
 
 				for (const auto& atom : vec)
 					if (atom.state == State::FAILED_READ)
-						cout << "Source : " << atom.source << " --> Destination : " << atom.dest << " Error " << atom.error << endl;
+						cout << "Source : " << atom.source.string() << " --> Destination : " << atom.dest.string() << " Error " << atom.error << endl;
 
 			}
 
@@ -219,7 +219,7 @@ int main(int argc , char **argv)
 				cout << "See paths of deleted files and directories" << endl;
 				for (const auto& atom : vec)
 					if (atom.state == State::DELETED_DIRECTORY || atom.state == State::DELETED_FILE)
-						cout << "Source : " << atom.source << " --> Destination : " << atom.dest << endl;
+						cout << "Would move : " << atom.dest.string() << " --> " << atom.source.string() << endl;
 			}
 
 			if (failed_reads)
