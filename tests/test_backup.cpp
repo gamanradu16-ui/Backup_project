@@ -9,17 +9,28 @@
 #include <chrono>
 #include <ctime>
 namespace fs = std::filesystem;
+struct return_of_helper_function {
+	fs::path temp_dir, source_dir, destination_dir;
+};
+
+return_of_helper_function helper_function(std::string test_name) {
+	fs::path temp_dir = fs::temp_directory_path() / test_name;
+	fs::remove_all(temp_dir);
+	fs::create_directories(temp_dir);
+
+	fs::path source_dir = temp_dir / "source";
+	fs::create_directories(source_dir);
+
+	fs::path destination_dir = temp_dir / "destination";
+	fs::create_directories(destination_dir);
+
+	return return_of_helper_function{ temp_dir, source_dir,destination_dir };
+}
 
 TEST_CASE("new file is created") {
 
-
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_new_file";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+	auto help = helper_function("new file is created");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 
 	{
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!";
@@ -58,13 +69,9 @@ TEST_CASE("new file is created") {
 }
 
 TEST_CASE("file is updated if changed") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_update_file";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+
+	auto help = helper_function("file is updated if changed");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	{
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!";
 		std::ofstream(destination_dir / "file1.txt") << "Old Content";
@@ -99,17 +106,9 @@ TEST_CASE("file is updated if changed") {
 
 TEST_CASE("Empty directory gets created inside backup") {
 
-	fs::remove_all(fs::temp_directory_path() / "teddy_test_empty_dir");
 
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_empty_dir";
-
-	fs::create_directories(temp_dir);
-
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+	auto help = helper_function("Empty directory gets created inside backup");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 
 	fs::path dir_inside_source = source_dir / "empty_dir";
 
@@ -133,13 +132,9 @@ TEST_CASE("Empty directory gets created inside backup") {
 }
 
 TEST_CASE("Mirror backup deletes files that are not inside source") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_backup";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+
+	auto help = helper_function("Mirror backup deletes files that are not inside source");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	{
 		//create 12 files in source and 1 file in destination that should be deleted
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!";
@@ -206,13 +201,9 @@ TEST_CASE("Mirror backup deletes files that are not inside source") {
 }
 
 TEST_CASE("Test safetey limit for mirror backup") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_backup_safety_limit";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+
+	auto help = helper_function("Test safetey limit for mirror backup");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	{
 		//create 12 files in source and 1 file in destination that should be deleted
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!";
@@ -252,15 +243,9 @@ TEST_CASE("Test safetey limit for mirror backup") {
 
 TEST_CASE("Mirror delets a folder that is not inside the source") {
 
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_backup_folder";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
 
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+	auto help = helper_function("Mirror delets a folder that is not inside the source");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 
 	std::string partial_file_name = "file";
 	for (std::size_t i = 0;i < 10;i++)
@@ -318,15 +303,8 @@ TEST_CASE("Mirror delets a folder that is not inside the source") {
 
 TEST_CASE("Files with .teddytmp extensions are ignored by mirror") {
 
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_backup_ignore_teddytmp"; 
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+	auto help = helper_function("Files with .teddytmp extensions are ignored by mirror");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 
 	for (size_t i = 0; i < 10; ++i) {
 		std::string file_name = "file" + std::to_string(i) + ".txt"; 
@@ -374,13 +352,9 @@ TEST_CASE("Files with .teddytmp extensions are ignored by mirror") {
 }
 
 TEST_CASE("Case-only rename does not count as a delted file") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_case_only_rename";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+
+	auto help = helper_function("Case-only rename does not count as a delted file");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	{
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!";
 		std::ofstream(destination_dir / "file1.txt") << "Hello, World!";
@@ -401,14 +375,9 @@ TEST_CASE("Case-only rename does not count as a delted file") {
 }
 
 TEST_CASE("Files with same sizes but different modification time are considered changed") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_same_size_different_time";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::path destination_dir = temp_dir / "destination";
 
-	fs::create_directories(source_dir);
-	fs::create_directories(destination_dir);
+	auto help = helper_function("Files with same sizes but different modification time are considered changed");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	{
 		std::ofstream(source_dir / "file1.txt") << "Hello, World!\n same size but different content";
 		std::ofstream(destination_dir / "file1.txt") << "Hello, World!\n content different but size same";
@@ -424,38 +393,36 @@ TEST_CASE("Files with same sizes but different modification time are considered 
 
 TEST_CASE("Mirror flag rise by reason of size in bytes") {
 
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_limit_by_bytes";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
 
-	fs::path source_dir = temp_dir / "source"; 
-	fs::create_directories(source_dir);
+	auto help = helper_function("Mirror flag rise by reason of size in bytes");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(destination_dir);
-
-	for (std::size_t i = 0; i < 10; ++i) {
+	for (std::size_t i = 0; i <30; ++i) { // create 30 files inside the source
 		std::string file_name = "file" + std::to_string(i) + ".txt";
 		{
-			std::ofstream(source_dir / file_name) << "Hello, World! \n i am the number " << i << "file \n";
+			std::ofstream(source_dir / file_name) << "Hello, World!"; // 13 bytes each ---> 390 bytes in total
 		}
 		REQUIRE(fs::exists(source_dir / file_name));
 	}
 	auto vec = files_to_be_changed(source_dir, destination_dir, false, std::tm{});
 
-	REQUIRE(vec.size() == 10);
+	REQUIRE(vec.size() == 30);
 	for (auto i : vec)
 		REQUIRE(i.state == State::NEW_FILE);
 
 
-	auto summary = copy_files(vec);
+	auto summary = copy_files(vec); // move the 30 files to the destination folder
 
 	REQUIRE(summary.failed_files == 0);
-	REQUIRE(summary.copies == 10);
+	REQUIRE(summary.copies == 30);
 	{
-		std::ofstream file(destination_dir / "big_file_10kb.txt");
-		for (size_t i = 0; i < 10 * 1024;i++) //write 10KB of data to the file
-			file << "a";
+		for (std::size_t i = 30;i < 34;i++) {// create 4 files of 50 bytes each inside the destination which are not inside the source  --> 200 bytes in total
+			
+			std::string file_name = "big_file_" + std::to_string(i) + "kb.txt";
+			std::ofstream file(destination_dir / file_name);
+			for (size_t i = 0; i < 50;i++) //write 50 bytes of data to the file
+				file << "a";
+		}
 	}
 	std::tm timeinfo = {};
 	timeinfo.tm_year = 2026 - 1900;
@@ -465,8 +432,11 @@ TEST_CASE("Mirror flag rise by reason of size in bytes") {
 
 	vec = files_to_be_changed(source_dir, destination_dir, true, timeinfo);
 
-	REQUIRE(vec.size() == 2); // deleted file + warning falg since we're deleting a file that is 99% of the size of the backup folder
-	REQUIRE(vec.back().state == State::WARNING);
+	REQUIRE(vec.size() == 5); // deleted files + warning falg since we're deleting 4 files containing 200 bytes of data meaning
+							// meaning 33% of the total size in bytes, while 11% of the number of files 
+							// the average would between these 2 numbers would give us 22% below the 30% treshold we check for
+							//since we check each (number in bytes and number of files) we reject the movement of files to the deleted folder
+	REQUIRE(vec.back().state == State::WARNING);// hence we get the warning
 
 	fs::remove_all(temp_dir);
 
@@ -474,34 +444,31 @@ TEST_CASE("Mirror flag rise by reason of size in bytes") {
 }
 
 TEST_CASE("Mirror limit by number of files") {
-	fs::path temp_dir = fs::temp_directory_path() / "teddy_test_mirror_limit_by_number_of_files";
-	fs::remove_all(temp_dir);
-	fs::create_directories(temp_dir);
-	fs::path source_dir = temp_dir / "source";
-	fs::create_directories(source_dir);
-	fs::path destination_dir = temp_dir / "destination";
-	fs::create_directories(destination_dir);
+
+	auto help = helper_function("Mirror limit by number of files");
+	fs::path temp_dir = help.temp_dir, source_dir = help.source_dir, destination_dir = help.destination_dir;
 	
+
 	{
-		std::ofstream file(source_dir / "big_file_in_bytes");
-		for (std::size_t i = 0;i < 10 * 1024;i++)
+		std::ofstream file(source_dir / "big_file_in_bytes"); // create 4 kb file inside the source
+		for (std::size_t i = 0;i < 4 * 1024;i++)
 			file << "a";
 	}
 	auto vec = files_to_be_changed(source_dir, destination_dir, false, std::tm{});
-	REQUIRE(vec.size() == 1); // moved the 10 kb file to the backup
+	REQUIRE(vec.size() == 1); // moved the 4 kb file to the backup
 	REQUIRE(vec[0].state == State::NEW_FILE);
 	auto summary = copy_files(vec);
 
 	REQUIRE(summary.failed_files == 0);
 	REQUIRE(summary.copies == 1);
 
-	for (std::size_t i = 0; i < 10; ++i) {
-		std::string file_name = "file" + std::to_string(i) + ".txt";
-		{
-			std::ofstream(destination_dir / file_name) << "Hello, World! \n i am the number " << i << "file \n What a crude fate to be a file\n To be created only for a test\n To be discarded and forgotten\n";
-		}
+ 
+	std::string file_name = "file1.txt";
+	{
+		std::ofstream(destination_dir / file_name) << "Hello, World! \n i am the number file" 
+			<<"\n What a crude fate to be a file\n To be created only for a test\n To be discarded and forgotten\n"; //136 byte file
 	}
-	
+
 	std::tm timeinfo = {};
 	timeinfo.tm_year = 2026 - 1900;
 	timeinfo.tm_mon = 12 - 1; //
@@ -510,18 +477,13 @@ TEST_CASE("Mirror limit by number of files") {
 
 	vec = files_to_be_changed(source_dir, destination_dir, true, timeinfo);
 
-	REQUIRE(vec.size() == 11); // the 10 files + warning since there are 1000 files missing from the source
-	bool tests_passed = true; //Hopefully
+	REQUIRE(vec.size() == 2); // the 1 file + warning 
+							   // we have aprox 4kb in total, the backup has 136 bytes of files missing from the source so we're moving 3% of the size in bytes
+							   // we have 2 files in total, 1 thats supposed to be moved to deleted, 50% of the number of files is about to be moved
+							   //to deleted, the average would be 26%, and would be under our threshold, so we check each perecentege in size and nr of files
 
-	for(std::size_t i= 0 ; i <10 ;i ++) // we go and check if every file has been classifed as deleted
-		if (!vec[i].state == State::DELETED_FILE)
-		{
-			tests_passed = false;
-			break;
-		}
-	REQUIRE(tests_passed); // all files we're classifed
-	// warning , even if the size of the files may be small, they come in a large number(10)
-	// since inside the source folder we have only 1 file(size 10kb) we're considering moving 90% of the files
+	REQUIRE(vec[0].state == State::DELETED_FILE);
+
 	REQUIRE(vec.back().state == State::WARNING); // so we raise the flag
 	fs::remove_all(temp_dir);
 }
